@@ -1,0 +1,13 @@
+# Codeguard Configuration Example
+# Copy this file to .codeguard.yaml and fill in your LLM provider details
+# Do NOT commit .codeguard.yaml — it contains API credentials
+
+llm:
+  provider: anthropic              # anthropic | openai | google
+  model: claude-haiku-4-5          # Model identifier for your provider
+
+  # Option 1: Inline API key (keep .codeguard.yaml in .gitignore!)
+  api_key: sk-ant-xxx
+
+  # Option 2: Use environment variable instead
+  # api_key_env: ANTHROPIC_API_KEY  # Set this env var before running codeguard

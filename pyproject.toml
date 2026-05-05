@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=45", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["codeguard"]
+
+[tool.setuptools.package-data]
+codeguard = ["../rules/*.md"]
+
+[project]
+name = "codeguard-cli"
+version = "0.1.0"
+description = "CLI to analyze changed files with LLM-powered security rule checking"
+requires-python = ">=3.8"
+dependencies = [
+    "click>=8.0.0",
+    "pyyaml>=6.0",
+    "anthropic>=0.40.0",
+    "openai>=1.0.0",
+    "google-generativeai>=0.8.0",
+]
+
+[project.scripts]
+codeguard = "codeguard.cli:cli"
