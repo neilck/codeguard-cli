@@ -89,13 +89,55 @@ class RulesError(Exception):
 
 
 def get_rules_dir() -> Path:
-    """Locate the bundled rules directory.
+    """Locate rules directory, preferring cached over bundled.
 
-    Looks one level up from the package (project_root/rules) — works for
-    editable installs. For packaged installs, the rules directory should be
-    included via package_data and accessed accordingly.
+    Priority:
+    1. If ~/.cache/codeguard/rules/{active_version}/ exists with rules, use it
+    2. Otherwise use bundled rules at project_root/rules/
     """
+    try:
+        from .updater import read_metadata, get_cached_rules_dir
+        meta = read_metadata()
+        active = meta.get("active_version")
+        if active:
+            cached = get_cached_rules_dir(active)
+            if cached.exists() and any(cached.glob("codeguard-*.md")):
+                return cached
+    except Exception:
+        pass
     return Path(__file__).resolve().parent.parent / "rules"
+
+
+def get_rules_source_label() -> str:
+    """Return a human-readable label for the current rules source.
+
+    Examples: "main (rules date: 2026-04-30)", "v1.3.1 (rules date: 2026-01-29)", "bundled"
+    """
+    version, rules_date = get_rules_info()
+    if version == "bundled":
+        return "bundled"
+    if rules_date:
+        return f"{version} (rules date: {rules_date})"
+    return version
+
+
+def get_rules_info() -> tuple:
+    """Return (version, rules_date) for the current rules source.
+
+    Returns ("bundled", None) if using bundled rules.
+    """
+    try:
+        from .updater import read_metadata, get_cached_rules_dir
+        meta = read_metadata()
+        active = meta.get("active_version")
+        if active:
+            cached = get_cached_rules_dir(active)
+            if cached.exists() and any(cached.glob("codeguard-*.md")):
+                rules_date = meta.get("versions", {}).get(active, {}).get("rules_date")
+                return active, rules_date
+    except Exception:
+        pass
+    return "bundled", None
 
 
 def _parse_frontmatter(text: str) -> tuple[dict, str]:

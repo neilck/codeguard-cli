@@ -1,16 +1,17 @@
 # Codeguard CLI
 This CLI evaluate code files against the [Project CodeGuard Core security rules](https://github.com/cosai-oasis/project-codeguard/tree/main/sources/rules/core) and reports pass/fail per rule with details for failures.
 
-While Project Codeguard’s primary mission is to enable AI-assisted development that generates code conforming to these rules from the start (the better approach), this CLI is designed to:
+While Project Codeguard's primary mission is to enable AI-assisted development that generates code conforming to these rules from the start (the better approach), this CLI is designed to:
 - validate existing code against the rules
 - reduce token usage by running checks only when files are ready to commit
 
 This approach is less robust than enforcing security by design during code generation, but it is more token cost-efficient and deterministic—providing clear visibility into which files were evaluated against which rules.
 
-Two workflows are supported:
+Three workflows are supported:
 
 - **`codeguard check`** — analyze changed files in a git repository (pre-commit)
 - **`codeguard scan PATH`** — analyze every source file in a folder (audit, regardless of git state)
+- **`codeguard rules`** — manage which version of the security rules is in use
 
 
 ## Lack of Warranty
@@ -151,6 +152,80 @@ codeguard check --silent --format json > results.json
 codeguard scan . --silent --format json > results.json
 ```
 
+### `codeguard rules` — manage security rule versions
+
+Rules are downloaded from the [upstream project-codeguard repository](https://github.com/cosai-oasis/project-codeguard) and cached locally. The CLI ships with bundled rules, but you can update to newer versions at any time.
+
+Rules are cached in platform-specific locations:
+- **macOS:** `~/Library/Caches/codeguard/rules/`
+- **Linux:** `~/.cache/codeguard/rules/`
+- **Windows:** `%LOCALAPPDATA%/codeguard/rules/`
+
+#### `codeguard rules list` — show available versions and cache status
+
+```bash
+codeguard rules list
+```
+
+Example output:
+```
+Cache: /Users/neil/Library/Caches/codeguard/rules
+
+Available versions:
+  main  (latest — updated 2026-04-30)  ← current | no changes since last download
+  v1.3.1  (2026-01-29)  cached
+  v1.3.0  (2026-01-29)
+
+Currently using: main  rules date: 2026-04-30  downloaded: 2026-05-05
+```
+
+- **`main`** — the actual latest rules, updated continuously in the upstream repo. The date shown is the most recent commit to the rules directory.
+- **Tagged versions** (e.g. `v1.3.1`) — frozen snapshots at a specific release. The date shown is the last rule change at that release.
+- **`← current`** — the version currently active.
+- **`cached`** — downloaded locally but not active.
+- **`no changes since last download`** — main branch has not changed since you last downloaded it.
+
+#### `codeguard rules download` — download and cache rules
+
+```bash
+# Download latest (main branch) — skips if no changes since last download
+codeguard rules download
+
+# Download a specific release version
+codeguard rules download v1.3.1
+codeguard rules download v1.3.0
+
+# Download explicitly from main branch
+codeguard rules download main
+```
+
+Downloading sets the downloaded version as the active version.
+
+When downloading `main`, the command checks whether any rules have changed since the last download. If not, it reports:
+```
+Rules have not been changed since last download 2026-05-05. No update required.
+```
+
+#### `codeguard rules use` — switch between cached versions
+
+Switch to a previously downloaded version without re-downloading:
+
+```bash
+codeguard rules use main
+codeguard rules use v1.3.1
+codeguard rules use v1.3.0
+```
+
+If the version has not been downloaded yet, an error is shown with a hint to run `download` first.
+
+#### `codeguard rules clear` — remove all cached rules
+
+Removes the entire cache directory, including all downloaded versions and metadata. Prompts for confirmation.
+
+```bash
+codeguard rules clear
+```
+
 ## Output
 
 Codeguard displays a multi-stage output (unless `--silent`):
@@ -158,6 +233,7 @@ Codeguard displays a multi-stage output (unless `--silent`):
 ### Stage 1: Pre-Check Summary (stderr)
 
 Before making any LLM calls, codeguard shows:
+- **Rules** — active rules version and rules date (e.g. `Rules: main (rules date: 2026-04-30)`)
 - **Config file** — path to the `.codeguard.yaml` being used
 - **Files to check** — source files that will be analyzed (with detected language)
 - **Files to ignore** — non-source-code files that are skipped
@@ -185,6 +261,7 @@ After all files are analyzed, the final result is written to stdout:
 ```
 SUMMARY
 ============================================================
+Rules version: main  rules date: 2026-04-30
 
 Total: 13/15 checks passed
 Files with failures: 2/3
@@ -199,10 +276,10 @@ codeguard scan ./src --format json
 Returns a JSON object with:
 - `timestamp` — ISO timestamp of the run (UTC)
 - `parameters` — exact CLI parameters used
+- `rules.version` — active rules version (e.g. `main`, `v1.3.1`, or `bundled`)
+- `rules.rules_date` — date of the rules in use (e.g. `2026-04-30`)
 - `files.checked` — analyzed files with detected language
 - `files.ignored` — non-source-code files skipped
-- `rules.always_apply` — tier-1 rules used
-- `rules.language_specific` — tier-0 rules by language
 - `results` — per-file pass/fail counts and failure details
 
 ## Command Reference
@@ -213,6 +290,7 @@ Usage: codeguard [COMMAND] [OPTIONS]
 Commands:
   check    Check changed files in the current git repository
   scan     Scan all source files in a folder (regardless of git state)
+  rules    Manage security rule versions
 
 Run `codeguard COMMAND --help` for command-specific options.
 ```
@@ -245,6 +323,18 @@ Options:
   --help                  Show this help message
 ```
 
+### `codeguard rules`
+
+```
+Usage: codeguard rules COMMAND [ARGS]...
+
+Commands:
+  list      Show available versions and local cache status
+  download  Download and cache rules (default: latest from main branch)
+  use       Switch to an already-downloaded version without re-downloading
+  clear     Remove all cached rules and metadata
+```
+
 ## How It Works
 
 1. **Identify files**
@@ -255,17 +345,18 @@ Options:
 4. **Select applicable rules** — always-apply (tier-1) on every file, language-specific (tier-0) only on matching languages
 5. **Send to LLM** — file content (and diff, in `check` mode) plus applicable rules in a single call per file
 6. **Parse results** — pass/fail per rule with details and (for `check`) change-relevance flags
-7. **Report** — pre-check summary, per-file inline results, and final summary or JSON
+7. **Report** — pre-check summary (including active rules version), per-file inline results, and final summary or JSON
 
 ## Features
 
 - **Two clear workflows** — `check` for git-aware diffs, `scan` for folder audits
+- **Managed rule versions** — `codeguard rules` to download, switch, and audit different rule versions; works like `nvm`
 - **LLM-powered analysis** — Claude, GPT, or Gemini
 - **Smart file filtering** — automatically skips non-source-code files and common build/dependency dirs
 - **Change-aware (in `check` mode)** — LLM sees both full content and diff, prioritises modified lines
 - **Real-time progress on stderr** — final output on stdout means clean piping to files
 - **Silent mode** — `--silent` for CI/CD usage with no prompts or progress
-- **Multiple output formats** — text or JSON (with run timestamp + parameters)
+- **Multiple output formats** — text or JSON (with run timestamp, parameters, and rules version)
 - **Environment variable support** — `api_key_env` in `.codeguard.yaml` for secure credentials
 - **Config search** — `.codeguard.yaml` is found by walking up from the working directory
 
