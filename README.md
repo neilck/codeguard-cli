@@ -1,18 +1,17 @@
 # Codeguard CLI
-This CLI uses the security coding rules defined in [Project Codeguard](https://github.com/cosai-oasis/project-codeguard) and allows checking via a CLI.
+This CLI evaluate code files against the [Project CodeGuard Core security rules](https://github.com/cosai-oasis/project-codeguard/tree/main/sources/rules/core) and reports pass/fail per rule with details for failures.
 
 While Project Codeguard’s primary mission is to enable AI-assisted development that generates code conforming to these rules from the start (the better approach), this CLI is designed to:
 - validate existing code against the rules
 - reduce token usage by running checks only when files are ready to commit
 
-This approach is less robust than enforcing security by design during code generation, but it is more cost-efficient and deterministic—providing clear visibility into which files were evaluated against which rules.
+This approach is less robust than enforcing security by design during code generation, but it is more token cost-efficient and deterministic—providing clear visibility into which files were evaluated against which rules.
 
 Two workflows are supported:
 
 - **`codeguard check`** — analyze changed files in a git repository (pre-commit)
 - **`codeguard scan PATH`** — analyze every source file in a folder (audit, regardless of git state)
 
-Both commands evaluate files against the Project CodeGuard security rules (3 always-apply tier-1 + 20 language-specific tier-0) and report pass/fail per rule with details for failures.
 
 ## Lack of Warranty
 This project is 99% written by AI, and currently fails its own checks. In other words, its not secure and should never be deployed. Use entirely at your own risk.
@@ -76,7 +75,7 @@ llm:
 
 Add this to your `~/.zshrc` (or `~/.bash_profile` for bash):
 ```bash
-alias codeguard='/Users/neil/Dev/codeguard-cli/venv/bin/codeguard'
+alias codeguard='/Users/<user>/<local project folder>/venv/bin/codeguard'
 ```
 
 Reload your shell:
@@ -88,21 +87,6 @@ Now run from anywhere:
 ```bash
 codeguard check
 codeguard scan /path/to/folder
-```
-
-### Or activate the virtual environment
-
-```bash
-cd /Users/neil/Dev/codeguard-cli
-source venv/bin/activate
-codeguard check
-```
-
-### Or run directly with Python
-
-```bash
-python3 -m codeguard.cli check
-python3 -m codeguard.cli scan /path/to/folder
 ```
 
 ## Usage
@@ -277,7 +261,6 @@ Options:
 
 - **Two clear workflows** — `check` for git-aware diffs, `scan` for folder audits
 - **LLM-powered analysis** — Claude, GPT, or Gemini
-- **Project CodeGuard rules** — 23 curated security rules (3 always-apply + 20 language-specific)
 - **Smart file filtering** — automatically skips non-source-code files and common build/dependency dirs
 - **Change-aware (in `check` mode)** — LLM sees both full content and diff, prioritises modified lines
 - **Real-time progress on stderr** — final output on stdout means clean piping to files
