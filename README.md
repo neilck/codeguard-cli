@@ -1,11 +1,21 @@
 # Codeguard CLI
+This CLI uses the security coding rules defined in [Project Codeguard](https://github.com/cosai-oasis/project-codeguard) and allows checking via a CLI.
 
-A CLI tool that runs LLM-powered security rule checking on your code. Two workflows are supported:
+While Project Codeguard’s primary mission is to enable AI-assisted development that generates code conforming to these rules from the start (the better approach), this CLI is designed to:
+- validate existing code against the rules
+- reduce token usage by running checks only when files are ready to commit
 
-- **`codeguard check`** — analyze changed files in a git repository (pre-commit / PR review)
+This approach is less robust than enforcing security by design during code generation, but it is more cost-efficient and deterministic—providing clear visibility into which files were evaluated against which rules.
+
+Two workflows are supported:
+
+- **`codeguard check`** — analyze changed files in a git repository (pre-commit)
 - **`codeguard scan PATH`** — analyze every source file in a folder (audit, regardless of git state)
 
 Both commands evaluate files against the Project CodeGuard security rules (3 always-apply tier-1 + 20 language-specific tier-0) and report pass/fail per rule with details for failures.
+
+## Lack of Warranty
+This project is 99% written by AI, and currently fails its own checks. In other words, its not secure and should never be deployed. Use entirely at your own risk.
 
 ## Installation
 
