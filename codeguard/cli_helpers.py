@@ -1,5 +1,6 @@
 """Shared CLI helpers for analysis and output."""
 
+import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,6 +11,12 @@ from .rules import detect_file_language, select_rules_for_file
 
 
 SKIP_DIRS = {".git", "node_modules", "__pycache__", "venv", ".venv", "dist", "build", "target", ".cache"}
+SCHEMA_VERSION = "1.0"
+
+
+def compute_file_hash(content: str) -> str:
+    """Return SHA256 hex digest of file text content."""
+    return hashlib.sha256(content.encode("utf-8", errors="replace")).hexdigest()
 
 
 def ensure_rules_current(silent: bool) -> None:
@@ -138,6 +145,7 @@ def run_analysis(
     mode: str,
     params: dict,
     get_diff_fn,
+    llm: dict = None,
 ) -> None:
     """Run the analysis loop and output results."""
     from .checker import check_file
@@ -250,6 +258,7 @@ def run_analysis(
 
             # Check the file
             result = check_file(provider, filename, content, diff, language, selected_rules)
+            result.file_hash = compute_file_hash(content)
             check_results.append(result)
 
             # Show result for this file with inline failures (unless --silent)
@@ -273,16 +282,28 @@ def run_analysis(
 
     # Output results
     if fmt == "json":
-        output_json(check_results, files_ignored, always_apply_rules, language_specific_rules, all_rules, run_timestamp, params, rules_version, rules_date)
+        output_json(check_results, files_ignored, always_apply_rules, language_specific_rules, all_rules, run_timestamp, params, rules_version, rules_date, base_path=base_path, llm=llm)
     else:
         output_text(check_results, files_ignored, always_apply_rules, language_specific_rules, rules_version, rules_date)
 
 
-def output_text(check_results, files_ignored, always_apply_rules, language_specific_rules, rules_version=None, rules_date=None):
+def output_text(check_results, files_ignored, always_apply_rules, language_specific_rules, rules_version=None, rules_date=None, recheck_meta=None):
     """Print summary after analysis completes."""
     total_passed = sum(r.passed_count for r in check_results)
     total_failed = sum(r.failed_count for r in check_results)
     total_checks = total_passed + total_failed
+
+    if recheck_meta:
+        click.echo("\nRECHECK SUMMARY")
+        click.echo("-" * 40)
+        click.echo(f"Source file:       {recheck_meta['source_file']}")
+        click.echo(f"Source timestamp:  {recheck_meta['source_timestamp']}")
+        click.echo(f"Source rules:      {recheck_meta['source_rules_version']}")
+        click.echo(f"Re-checked:        {recheck_meta['files_rechecked']}")
+        click.echo(f"Skipped unchanged: {recheck_meta['files_skipped_unchanged']}")
+        click.echo(f"Missing:           {recheck_meta['files_missing']}")
+        if recheck_meta['force']:
+            click.echo(f"Mode:              forced")
 
     click.echo("\nSUMMARY")
     click.echo("=" * 60)
@@ -302,9 +323,8 @@ def output_text(check_results, files_ignored, always_apply_rules, language_speci
         click.echo(f"\n✓ All checks passed!")
 
 
-def output_json(check_results, files_ignored, always_apply_rules, language_specific_rules, all_rules, run_timestamp, params, rules_version=None, rules_date=None):
+def output_json(check_results, files_ignored, always_apply_rules, language_specific_rules, all_rules, run_timestamp, params, rules_version=None, rules_date=None, base_path=None, recheck_meta=None, llm=None):
     """Print results as JSON."""
-    # Group language-specific rules by language
     rules_by_lang = {}
     for result in check_results:
         if result.language:
@@ -315,24 +335,29 @@ def output_json(check_results, files_ignored, always_apply_rules, language_speci
                     rules_by_lang[result.language].append(rule.rule_id)
 
     output = {
+        "schema_version": SCHEMA_VERSION,
         "timestamp": run_timestamp,
+        "base_path": str(base_path) if base_path else None,
         "parameters": params,
+        "llm": llm or {},
         "rules": {
             "version": rules_version or "bundled",
             "rules_date": rules_date,
-        },
-        "files": {
-            "checked": [{"path": r.filename, "language": r.language} for r in check_results],
-            "ignored": files_ignored,
-        },
-        "rules": {
             "always_apply": [r.rule_id for r in always_apply_rules],
             "language_specific": {lang: sorted(rules) for lang, rules in rules_by_lang.items()},
+        },
+        "files": {
+            "checked": [
+                {"path": r.filename, "language": r.language, "file_hash": r.file_hash}
+                for r in check_results
+            ],
+            "ignored": files_ignored,
         },
         "results": [
             {
                 "file": result.filename,
                 "language": result.language,
+                "file_hash": result.file_hash,
                 "passed": result.passed_count,
                 "failed": result.failed_count,
                 "rules_checked": result.rules_checked,
@@ -348,4 +373,6 @@ def output_json(check_results, files_ignored, always_apply_rules, language_speci
             for result in check_results
         ],
     }
+    if recheck_meta:
+        output["recheck"] = recheck_meta
     click.echo(json.dumps(output, indent=2))

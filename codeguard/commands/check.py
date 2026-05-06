@@ -9,6 +9,7 @@ from ..config import ConfigError, load_config
 from ..git import GitError, get_all_changed_files, is_git_repo, is_github_repo
 from ..llm import get_provider
 from ..rules import get_rules_dir, load_rules
+from ..updater import configure as configure_upstream
 from ..cli_helpers import split_source_files, diff_for_changed_file, run_analysis, ensure_rules_current
 
 
@@ -45,6 +46,7 @@ def check(staged: bool, unstaged: bool, silent: bool, fmt: str):
     try:
         config, config_path = load_config(path)
         provider = get_provider(config)
+        configure_upstream(config["upstream_owner"], config["upstream_repo"])
     except ConfigError as e:
         click.echo(f"Error: {e}", err=True)
         sys.exit(1)
@@ -86,4 +88,5 @@ def check(staged: bool, unstaged: bool, silent: bool, fmt: str):
         mode="check",
         params={"command": "check", "staged": staged, "unstaged": unstaged, "silent": silent, "format": fmt},
         get_diff_fn=lambda f: diff_for_changed_file(path, f, changed),
+        llm={"provider": config["provider"], "model": config["model"]},
     )

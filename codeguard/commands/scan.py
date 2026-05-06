@@ -8,6 +8,7 @@ import click
 from ..config import ConfigError, load_config
 from ..llm import get_provider
 from ..rules import get_rules_dir, load_rules
+from ..updater import configure as configure_upstream
 from ..cli_helpers import walk_source_files, split_source_files, run_analysis, ensure_rules_current
 
 
@@ -24,6 +25,7 @@ def scan(path: str, no_recursive: bool, silent: bool, fmt: str):
     try:
         config, config_path = load_config(base)
         provider = get_provider(config)
+        configure_upstream(config["upstream_owner"], config["upstream_repo"])
     except ConfigError as e:
         click.echo(f"Error: {e}", err=True)
         sys.exit(1)
@@ -59,4 +61,5 @@ def scan(path: str, no_recursive: bool, silent: bool, fmt: str):
         mode="scan",
         params={"command": "scan", "path": path, "no_recursive": no_recursive, "silent": silent, "format": fmt},
         get_diff_fn=lambda f: "",  # no diff in scan mode
+        llm={"provider": config["provider"], "model": config["model"]},
     )

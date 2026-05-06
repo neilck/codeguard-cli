@@ -24,6 +24,7 @@ class FileCheckResult:
     language: Optional[str]
     rules_checked: List[str]
     results: List[RuleResult] = field(default_factory=list)
+    file_hash: Optional[str] = None
 
     @property
     def passed_count(self) -> int:

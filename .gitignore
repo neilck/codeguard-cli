@@ -33,4 +33,4 @@ venv/
 *~
 .DS_Store
 .codeguard.yaml
-codeguard/results.josn
+.gitignore

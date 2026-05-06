@@ -88,8 +88,32 @@ def load_config(path: Path) -> tuple[dict, Path]:
             f"{config_path}: must provide either llm.api_key or llm.api_key_env"
         )
 
+    rules_config = config.get("rules", {})
+
     return {
         "provider": llm_config["provider"],
         "model": llm_config["model"],
         "api_key": api_key,
+        "upstream_owner": rules_config.get("upstream_owner", "cosai-oasis"),
+        "upstream_repo": rules_config.get("upstream_repo", "project-codeguard"),
     }, config_path
+
+
+def get_upstream_config(path: Path) -> tuple:
+    """Return (upstream_owner, upstream_repo) from config, or defaults if no config found.
+
+    Intended for commands (e.g. `rules`) that don't require LLM credentials.
+    """
+    config_path = _find_config(path)
+    if not config_path:
+        return ("cosai-oasis", "project-codeguard")
+    try:
+        with open(config_path) as f:
+            config = yaml.safe_load(f) or {}
+        rules_config = config.get("rules", {})
+        return (
+            rules_config.get("upstream_owner", "cosai-oasis"),
+            rules_config.get("upstream_repo", "project-codeguard"),
+        )
+    except Exception:
+        return ("cosai-oasis", "project-codeguard")

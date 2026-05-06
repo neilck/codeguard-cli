@@ -1,11 +1,14 @@
 """Rules command group for managing security rule versions."""
 
 import sys
+from pathlib import Path
 
 import click
 
+from ..config import get_upstream_config
 from ..updater import (
     UpdateError,
+    configure as configure_upstream,
     download_and_cache,
     get_cache_base,
     get_latest_rule_change_date,
@@ -28,7 +31,8 @@ def rules():
 
     Each version is stored in its own subdirectory (e.g. rules/v1.3.1/ or rules/main/).
     """
-    pass
+    owner, repo = get_upstream_config(Path.cwd())
+    configure_upstream(owner, repo)
 
 
 @rules.command()

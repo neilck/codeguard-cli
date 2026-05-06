@@ -11,3 +11,10 @@ llm:
 
   # Option 2: Use environment variable instead
   # api_key_env: ANTHROPIC_API_KEY  # Set this env var before running codeguard
+
+# Optional: override the upstream GitHub repo used by `codeguard rules download/list`
+# Useful if you maintain a fork of the project-codeguard rules.
+# Defaults to the public cosai-oasis/project-codeguard repo if omitted.
+# rules:
+#   upstream_owner: cosai-oasis
+#   upstream_repo: project-codeguard

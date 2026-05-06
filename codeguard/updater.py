@@ -15,6 +15,13 @@ UPSTREAM_OWNER = "cosai-oasis"
 UPSTREAM_REPO = "project-codeguard"
 
 
+def configure(owner: str, repo: str) -> None:
+    """Override the upstream GitHub owner and repo used for rule fetching."""
+    global UPSTREAM_OWNER, UPSTREAM_REPO
+    UPSTREAM_OWNER = owner
+    UPSTREAM_REPO = repo
+
+
 class UpdateError(Exception):
     """Raised for all update-rules failures."""
 

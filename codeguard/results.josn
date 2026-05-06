@@ -1,0 +1,179 @@
+ {
+  "timestamp": "2026-05-05T19:14:53.653044+00:00",
+  "parameters": {
+    "folder": ".",
+    "format": "json",
+    "file_state": "all",
+    "recursive": false,
+    "silent": false
+  },
+  "files": {
+    "checked": [
+      {
+        "path": "checker.py",
+        "language": "python"
+      },
+      {
+        "path": "config.py",
+        "language": "python"
+      },
+      {
+        "path": "llm.py",
+        "language": "python"
+      },
+      {
+        "path": "rules.py",
+        "language": "python"
+      }
+    ],
+    "ignored": [
+      "README.md",
+      "pyproject.toml",
+      "requirements.txt",
+      "results.josn"
+    ]
+  },
+  "rules": {
+    "always_apply": [
+      "codeguard-1-crypto-algorithms",
+      "codeguard-1-digital-certificates",
+      "codeguard-1-hardcoded-credentials"
+    ],
+    "language_specific": {
+      "python": [
+        "codeguard-0-additional-cryptography",
+        "codeguard-0-api-web-services",
+        "codeguard-0-authentication-mfa",
+        "codeguard-0-authorization-access-control",
+        "codeguard-0-file-handling-and-uploads",
+        "codeguard-0-framework-and-languages",
+        "codeguard-0-input-validation-injection",
+        "codeguard-0-mcp-security",
+        "codeguard-0-session-management-and-cookies",
+        "codeguard-0-xml-and-serialization"
+      ]
+    }
+  },
+  "results": [
+    {
+      "file": "checker.py",
+      "language": "python",
+      "passed": 13,
+      "failed": 0,
+      "rules_checked": [
+        "codeguard-0-additional-cryptography",
+        "codeguard-0-api-web-services",
+        "codeguard-0-authentication-mfa",
+        "codeguard-0-authorization-access-control",
+        "codeguard-0-file-handling-and-uploads",
+        "codeguard-0-framework-and-languages",
+        "codeguard-0-input-validation-injection",
+        "codeguard-0-mcp-security",
+        "codeguard-0-session-management-and-cookies",
+        "codeguard-0-xml-and-serialization",
+        "codeguard-1-crypto-algorithms",
+        "codeguard-1-digital-certificates",
+        "codeguard-1-hardcoded-credentials"
+      ],
+      "failures": []
+    },
+    {
+      "file": "config.py",
+      "language": "python",
+      "passed": 11,
+      "failed": 2,
+      "rules_checked": [
+        "codeguard-0-additional-cryptography",
+        "codeguard-0-api-web-services",
+        "codeguard-0-authentication-mfa",
+        "codeguard-0-authorization-access-control",
+        "codeguard-0-file-handling-and-uploads",
+        "codeguard-0-framework-and-languages",
+        "codeguard-0-input-validation-injection",
+        "codeguard-0-mcp-security",
+        "codeguard-0-session-management-and-cookies",
+        "codeguard-0-xml-and-serialization",
+        "codeguard-1-crypto-algorithms",
+        "codeguard-1-digital-certificates",
+        "codeguard-1-hardcoded-credentials"
+      ],
+      "failures": [
+        {
+          "rule_id": "codeguard-0-input-validation-injection",
+          "details": "CRITICAL ISSUE (Line 27): The code uses yaml.safe_load() to parse untrusted YAML from config files. While yaml.safe_load is safer than yaml.load, it can still be vulnerable to certain attacks if file paths are user-controlled. Additionally, the config file path is resolved from user-provided starting paths via _find_config(), which walks up the directory tree. Although this is a design choice, there is no validation that the resolved config file path is in an expected location. An attacker could potentially create a .codeguard.yaml file in an accessible parent directory. Recommendation: Validate the resolved config_path to ensure it exists only in expected/allowed directories, or restrict the search scope. Additionally, consider validating the YAML structure more strictly before processing sensitive fields like api_key. Line 51-53: File open operation on resolved path without additional path traversal validation.",
+          "related_to_change": true
+        },
+        {
+          "rule_id": "codeguard-1-hardcoded-credentials",
+          "details": "CRITICAL ISSUE: The function load_config() attempts to resolve API keys from environment variables via os.getenv() (lines 73-80) or directly from the YAML config file (lines 81-82). While this is a good pattern for externalizing credentials, there is a risk if users store api_key directly in the .codeguard.yaml file (line 82: 'elif \"api_key\" in llm_config'). If this happens, the API key would be hardcoded in a file that could be committed to source control, creating a critical credential exposure vulnerability. While the code does not itself hardcode credentials, it enables users to do so. Recommendation: Strongly discourage or prohibit storing api_key directly in the config file via validation. Enforce that only api_key_env is allowed, which references an environment variable. Add validation at line 81-82 to reject any inline api_key and force use of api_key_env instead.",
+          "related_to_change": true
+        }
+      ]
+    },
+    {
+      "file": "llm.py",
+      "language": "python",
+      "passed": 9,
+      "failed": 4,
+      "rules_checked": [
+        "codeguard-0-additional-cryptography",
+        "codeguard-0-api-web-services",
+        "codeguard-0-authentication-mfa",
+        "codeguard-0-authorization-access-control",
+        "codeguard-0-file-handling-and-uploads",
+        "codeguard-0-framework-and-languages",
+        "codeguard-0-input-validation-injection",
+        "codeguard-0-mcp-security",
+        "codeguard-0-session-management-and-cookies",
+        "codeguard-0-xml-and-serialization",
+        "codeguard-1-crypto-algorithms",
+        "codeguard-1-digital-certificates",
+        "codeguard-1-hardcoded-credentials"
+      ],
+      "failures": [
+        {
+          "rule_id": "codeguard-0-api-web-services",
+          "details": "Lines 12-17 (SYSTEM_PROMPT) and lines 24-49 (_build_user_prompt) construct prompts that will be sent to LLM APIs over HTTP. The code does not validate or sanitize the file content, diff, or rule content before embedding them into prompts. This creates an injection risk where malicious file content or diffs could inject instructions into the LLM prompt, potentially causing the LLM to return false results or leak sensitive information. Recommendation: Sanitize and escape all user-controlled inputs (filename, content, diff, rule.rule_id, rule.description, rule.content) before embedding in prompts. Implement strict input validation for rule objects and file content.",
+          "related_to_change": true
+        },
+        {
+          "rule_id": "codeguard-0-input-validation-injection",
+          "details": "Line 65-76 in _parse_response function uses regex pattern matching to extract JSON from untrusted LLM responses. Line 69 uses `re.search(r\"\\{.*\\}\", text, re.DOTALL)` which can be vulnerable to ReDoS (Regular Expression Denial of Service) with pathological input. Additionally, there is no validation that the extracted JSON conforms to the expected schema before parsing. Line 77-83: The function trusts that item.get('rule_id'), item.get('passed'), etc. contain expected types without strict validation. Recommendation: (1) Use a bounded regex or JSON parser with size limits instead of unbounded `.*` patterns. (2) Validate the parsed JSON structure against a strict schema before creating RuleResult objects. (3) Set a maximum size limit for the text parameter before parsing.",
+          "related_to_change": true
+        },
+        {
+          "rule_id": "codeguard-0-mcp-security",
+          "details": "This code acts as an MCP client that sends untrusted code/file content to external LLM providers. Lines 12-49 construct prompts containing user file content and diffs without sanitization. Lines 117-165 interact with external LLM APIs (Anthropic, OpenAI, Google) but do not implement: (1) Input sanitization to prevent prompt injection attacks, (2) Output validation to prevent malicious LLM responses, (3) Rate limiting or DoS protections, (4) Logging of tool inputs/outputs for audit trails, (5) Signature verification of responses, (6) Size limits on prompts/responses. The code stores API keys in instance variables (lines 108, 120, 132) which should be retrieved from secure stores instead. Recommendation: Implement strict input sanitization, add output validation schema, implement rate limiting, add comprehensive audit logging, use KMS for API key management, and validate response integrity.",
+          "related_to_change": true
+        },
+        {
+          "rule_id": "codeguard-1-hardcoded-credentials",
+          "details": "Lines 108, 120, 132: API keys are stored as instance variables via constructor parameters. While the keys are not directly hardcoded as string literals in the code, they are accepted and stored in memory without being retrieved from secure credential stores (environment variables via secret managers, OS keychains, KMS, etc.). Lines 109-111, 121-123, 133-135: The code does not document that API keys must come from environment variables or secure stores. Recommendation: (1) Retrieve API keys from environment variables or a secure credential management system, not from direct parameters. (2) Never log or print API keys. (3) Rotate API keys regularly. (4) Document that API keys must be stored in secure credential stores, not passed as code parameters.",
+          "related_to_change": true
+        }
+      ]
+    },
+    {
+      "file": "rules.py",
+      "language": "python",
+      "passed": 13,
+      "failed": 0,
+      "rules_checked": [
+        "codeguard-0-additional-cryptography",
+        "codeguard-0-api-web-services",
+        "codeguard-0-authentication-mfa",
+        "codeguard-0-authorization-access-control",
+        "codeguard-0-file-handling-and-uploads",
+        "codeguard-0-framework-and-languages",
+        "codeguard-0-input-validation-injection",
+        "codeguard-0-mcp-security",
+        "codeguard-0-session-management-and-cookies",
+        "codeguard-0-xml-and-serialization",
+        "codeguard-1-crypto-algorithms",
+        "codeguard-1-digital-certificates",
+        "codeguard-1-hardcoded-credentials"
+      ],
+      "failures": []
+    }
+  ]
+}
