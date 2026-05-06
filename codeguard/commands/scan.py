@@ -23,8 +23,8 @@ def scan(path: str, no_recursive: bool, silent: bool, fmt: str):
 
     # Load config and LLM provider (required)
     try:
-        config, config_path = load_config(base)
-        provider = get_provider(config)
+        config, config_path, api_key = load_config(base)
+        provider = get_provider(config, api_key)
         configure_upstream(config["upstream_owner"], config["upstream_repo"])
     except ConfigError as e:
         click.echo(f"Error: {e}", err=True)

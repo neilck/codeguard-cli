@@ -90,13 +90,14 @@ def load_config(path: Path) -> tuple[dict, Path]:
 
     rules_config = config.get("rules", {})
 
+    # api_key is returned separately so it is never stored in the config dict
+    # that gets passed around — callers pass it directly to get_provider() and discard it.
     return {
         "provider": llm_config["provider"],
         "model": llm_config["model"],
-        "api_key": api_key,
         "upstream_owner": rules_config.get("upstream_owner", "cosai-oasis"),
         "upstream_repo": rules_config.get("upstream_repo", "project-codeguard"),
-    }, config_path
+    }, config_path, api_key
 
 
 def get_upstream_config(path: Path) -> tuple:

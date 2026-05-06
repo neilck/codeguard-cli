@@ -204,11 +204,10 @@ class GoogleProvider(LLMProvider):
         return _parse_response(response.text, [r.rule_id for r in rules])
 
 
-def get_provider(config: dict) -> LLMProvider:
+def get_provider(config: dict, api_key: str) -> LLMProvider:
     """Factory function to create the appropriate LLM provider."""
     provider_name = config["provider"].lower()
     model = config["model"]
-    api_key = config["api_key"]
 
     if provider_name == "anthropic":
         return AnthropicProvider(api_key, model)

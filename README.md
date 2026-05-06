@@ -14,14 +14,16 @@ The security rules come from [Project CodeGuard](https://github.com/cosai-oasis/
 
 - Works on any codebase, not just AI-generated code
 - Deterministic pass/fail per rule, with details on what failed and why
-- Only sends the files you ask it to check, keeping LLM costs predictable
-- Optional outputs JSON record file for auditing / escalation
+- Low token cost — only checks files you explicitly target, and can skip unchanged files on recheck
+- Optionally outputs JSON record file for auditing / escalation
 
 
 ## Lack of Warranty
 This project is 99% written by AI, and currently fails its own checks. In other words, its not secure and should never be deployed. Use entirely at your own risk.
 
 ## Installation
+
+New to Python virtual environments? See the [Python packaging guide](https://packaging.python.org/en/latest/guides/installing-using-pip-and-virtual-environments/).
 
 ```bash
 python3 -m venv venv && source venv/bin/activate
@@ -54,32 +56,36 @@ Codeguard searches for `.codeguard.yaml` from the current directory upward, so o
 
 ## Usage
 
-Progress and prompts are written to **stderr**; the final result goes to **stdout**, so you can redirect cleanly:
+All commands support `--help` to see available options. The four commands are:
 
-```bash
-codeguard check --format json > results.json
-codeguard check --silent --format json > results.json   # CI/CD — no prompts
-```
+- `check` — analyze changed files in the current git repo
+- `scan PATH` — analyze all source files in a folder
+- `recheck RESULTS_JSON` — re-run a previous analysis, skipping unchanged files
+- `rules` — manage which version of the security rules is in use
 
 ### `codeguard check`
 
 Checks files changed in the current git repo (staged, unstaged, and untracked by default).
 
 ```bash
-codeguard check                 # all changed files
-codeguard check --staged        # staged only
-codeguard check --unstaged      # unstaged + untracked only
+codeguard check                          # all changed files
+codeguard check --staged                 # staged only
+codeguard check --unstaged               # unstaged + untracked only
+codeguard check --format json            # output as JSON
+codeguard check --silent --format json   # no prompts or progress (CI/CD)
 ```
 
-In `check` mode the LLM sees both the full file and the diff. Failures caused by a recent change are flagged as `[introduced by recent change]`.
+`--staged` and `--unstaged` are mutually exclusive. In `check` mode the LLM sees both the full file and the diff — failures caused by a recent change are flagged as `[introduced by recent change]`.
 
 ### `codeguard scan PATH`
 
 Scans every source file in a folder, regardless of git state. Recursive by default. Common build and dependency directories are skipped automatically (`.git`, `node_modules`, `__pycache__`, `venv`, `dist`, etc.).
 
 ```bash
-codeguard scan .
-codeguard scan ./src --no-recursive
+codeguard scan .                         # scan current directory recursively
+codeguard scan ./src --no-recursive      # top-level files only
+codeguard scan . --format json           # output as JSON
+codeguard scan . --silent --format json  # no prompts or progress (CI/CD)
 ```
 
 ### `codeguard recheck RESULTS_JSON`
@@ -87,9 +93,10 @@ codeguard scan ./src --no-recursive
 Re-runs analysis from a JSON file previously produced by `check`, `scan`, or `recheck`. Files whose content hash (SHA256) matches the stored hash are skipped — only changed files are sent to the LLM. Output is in the same JSON format, so results can be chained (`recheck` → `recheck`).
 
 ```bash
-codeguard recheck results.json
-codeguard recheck results.json --force          # re-check all files regardless of hash
-codeguard recheck results.json --format json > results2.json
+codeguard recheck results.json                          # skip unchanged files
+codeguard recheck results.json --force                  # re-check all files regardless of hash
+codeguard recheck results.json --silent                 # no progress output
+codeguard recheck results.json --format json > out.json # output as JSON
 ```
 
 Use `--force` when you want fresh LLM analysis on all files even though the source hasn't changed — for example, after switching to a different model or LLM provider, or after updating the rules version.
@@ -126,15 +133,50 @@ Available versions:
 
 ## Output
 
-Before any LLM calls, codeguard prints a pre-check summary to stderr (rules version, config path, files to check, rules to apply) and asks for confirmation. Use `--silent` to skip this for CI/CD.
+All commands support two output formats via `--format text` (default) or `--format json`. Progress and prompts always go to **stderr** regardless of format; the final result goes to **stdout**.
 
-Per-file progress is shown inline:
+### Text output (default)
+
+Before any LLM calls, codeguard prints a pre-check summary to stderr showing the active rules version, config file path, every file to be checked with its detected language, and the full list of rules to be applied (tier-1 always-apply and tier-0 language-specific). A confirmation prompt follows. Use `--silent` to skip all of this for CI/CD.
+
 ```
-[1/3] Checking codeguard/cli.py [python]... 4/5 passed ❌
-  ❌ codeguard-1-hardcoded-credentials [introduced by recent change]
-     Line 42: hardcoded API key 'api_key = "sk-..."' added in this diff
-[2/3] Checking config.py [python]... 5/5 passed ✓
+Rules: main (rules date: 2026-04-30)
+
+============================================================
+PRE-CHECK SUMMARY
+============================================================
+
+Config file: .codeguard.yaml
+
+Files to check (14):
+  ✓ codeguard/cli.py [python]
+  ✓ codeguard/config.py [python]
+  ...
+
+Rules to apply (23):
+  Always-apply (tier-1): 3
+    - codeguard-1-crypto-algorithms
+    - codeguard-1-digital-certificates
+    - codeguard-1-hardcoded-credentials
+  Language-specific (tier-0):
+    python: 10 rule(s)
+      - codeguard-0-input-validation-injection
+      ...
+============================================================
+
+Proceed with analysis? [Y/n]:
 ```
+
+Each file is checked inline as results come in:
+```
+[1/14] Checking codeguard/cli.py [python]... 13/13 passed ✓
+
+[2/14] Checking codeguard/config.py [python]... 12/13 passed ❌
+    ❌ codeguard-1-hardcoded-credentials
+       Hardcoded credentials detected. Line 41: ...
+```
+
+In `check` mode, failures caused by a recent diff hunk are flagged as `[introduced by recent change]`.
 
 The final summary is written to stdout:
 ```
@@ -142,11 +184,13 @@ SUMMARY
 ============================================================
 Rules version: main  rules date: 2026-04-30
 
-Total: 13/15 checks passed
-Files with failures: 2/3
+Total: 177/182 checks passed
+Files with failures: 4/14
 ```
 
 ### JSON output (`--format json`)
+
+A single JSON object written to stdout, suitable for piping to a file, parsing by scripts, or feeding into `codeguard recheck`.
 
 ```jsonc
 {
