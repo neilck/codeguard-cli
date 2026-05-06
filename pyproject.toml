@@ -10,7 +10,7 @@ codeguard = ["../rules/*.md"]
 
 [project]
 name = "codeguard-cli"
-version = "0.1.0"
+version = "1.0.0"
 description = "This CLI uses the security coding rules defined in Project Codeguard and allows checking of files using LLM."
 requires-python = ">=3.8"
 dependencies = [

@@ -1,3 +1,3 @@
 """Codeguard CLI - List changed files in git repositories."""
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
